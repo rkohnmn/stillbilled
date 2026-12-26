@@ -44,6 +44,12 @@ test('merge: empty input', () => {
   assert.deepEqual(mergeSources([{ id: 'a', transactions: [] }]), []);
 });
 
+test('merge: a long run of identical charges does not overflow the call stack', () => {
+  const transactions = Array.from({ length: 150000 }, (_, i) => t('2026-01-01', 100, 'SHOP', `a${i}`));
+  const merged = mergeSources([{ id: 'a', transactions }]);
+  assert.equal(merged.length, 150000);
+});
+
 // ---------- session files ----------
 
 const sources = [{ name: 'chase.csv', format: 'csv', transactions: [t('2026-01-05', 1549, 'NETFLIX.COM'), t('2026-01-10', -30000, 'PAYMENT')] }];

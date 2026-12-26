@@ -134,7 +134,7 @@ function joinPriceChanges(chains, known) {
       if (!best || rank < best.rank) best = { h, m, rank };
     }
     if (best) {
-      best.h.charges.push(...ch.charges);
+      for (const c of ch.charges) best.h.charges.push(c);
       best.h.skipped += ch.skipped + (best.m.k - 1);
       best.h.cadence ||= ch.cadence;
       if (ch.charges.length === 1) best.h.closed = true;
@@ -253,7 +253,7 @@ export function analyze(transactions, options = {}) {
         chains.push({ charges: [...cl.txs], cadence: null, skipped: 0 });
         continue;
       }
-      chains.push(...buildChains(cl.txs));
+      for (const chain of buildChains(cl.txs)) chains.push(chain);
     }
     for (const s of joinPriceChanges(chains, g.known)) {
       const n = s.charges.length;

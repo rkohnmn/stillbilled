@@ -30,6 +30,30 @@ export function detectDecimalSeparator(samples) {
 }
 
 /**
+ * True when amounts use "." as a thousands separator and none of them look like
+ * a 1- or 2-digit decimal ("1.250" but never "1.250,00" or "12.50"). Combined
+ * with day-first dates this is the usual continental European whole-euro form.
+ * A 3-digit tail alone is not enough: "12.345" can also be a US mill amount.
+ */
+export function looksLikeDotThousands(samples) {
+  let thousands = 0;
+  let dotDecimals = 0;
+  for (const raw of samples) {
+    if (raw == null) continue;
+    const s = String(raw).replace(NBSP_LIKE, ' ').replace(/[^\d.,]/g, '');
+    if (!s) continue;
+    if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) thousands++;
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+    if (lastDot > lastComma) {
+      const tail = s.length - lastDot - 1;
+      if (tail === 1 || tail === 2) dotDecimals++;
+    }
+  }
+  return thousands > 0 && dotDecimals === 0;
+}
+
+/**
  * Parse a bank-style amount string into signed integer cents, or null.
  * Handles: $1,234.56  (12.00)  12.00-  -12.00  −12.00  12.00 CR  12.00 DR  EUR 12,50  1 234,56
  * CR / DR are read from the account's point of view: DR is money out (negative), CR is money in.

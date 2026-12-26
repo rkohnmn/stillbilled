@@ -27,7 +27,8 @@ export function mergeSources(sources) {
   for (const per of byKey.values()) {
     let best = null;
     for (const list of per.values()) if (!best || list.length > best.length) best = list;
-    out.push(...best);
+    // Append one by one: spreading a large identical-run hits the argument limit.
+    for (const t of best) out.push(t);
   }
   out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.cents - b.cents));
   return out;

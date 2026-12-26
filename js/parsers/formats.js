@@ -7,7 +7,7 @@
 // work out the sign convention from the file itself. Every decision is returned
 // in `info` so the UI can show it and let the person override it.
 
-import { detectDecimalSeparator, parseAmount } from '../core/money.js';
+import { detectDecimalSeparator, looksLikeDotThousands, parseAmount } from '../core/money.js';
 import { detectDateOrder, parseDate } from './dateparse.js';
 
 export class ParseError extends Error {
@@ -19,13 +19,14 @@ export class ParseError extends Error {
 }
 
 const clean = (s) => String(s ?? '').replace(/^﻿/, '').replace(/[ \s]+/g, ' ').trim();
-const norm = (s) => clean(s).toLowerCase().replace(/["“”]/g, '');
+// Strip a trailing currency tag so "Amount (USD)" still matches the synonym "amount".
+const norm = (s) => clean(s).toLowerCase().replace(/["“”]/g, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
 
 // Synonym lists are in priority order: the first one present in the header wins.
 const SYNONYMS = {
   date: ['transaction date', 'trans date', 'trans. date', 'date', 'posting date', 'posted date', 'post date', 'booking date', 'value date', 'transaction_date', 'datum', 'fecha'],
   description: ['description', 'transaction description', 'merchant', 'merchant name', 'payee', 'name', 'narrative', 'transaction details', 'original description', 'beschreibung', 'descripcion', 'details'],
-  amount: ['amount', 'transaction amount', 'amt', 'value', 'betrag', 'importe'],
+  amount: ['amount', 'transaction amount', 'amt', 'value', 'betrag', 'importe', 'gross', 'net'],
   debit: ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'money out', 'paid out', 'amount debit'],
   credit: ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'money in', 'paid in', 'amount credit'],
   type: ['type', 'transaction type', 'trans type'],
@@ -199,7 +200,11 @@ export function tableToTransactions(rows, options = {}) {
   const order = options.dateOrder === 'MDY' || options.dateOrder === 'DMY'
     ? { order: options.dateOrder, ambiguous: false, conflict: false, forced: true }
     : detectDateOrder(dateSamples, fallbackOrder);
-  const decimal = options.decimal === '.' || options.decimal === ',' ? options.decimal : detectDecimalSeparator(amountSamples);
+  let decimal = options.decimal === '.' || options.decimal === ',' ? options.decimal : detectDecimalSeparator(amountSamples);
+  // Day-first dates plus "1.250" with no "12.50" amounts: "." is thousands, not a decimal.
+  if (options.decimal !== '.' && options.decimal !== ',' && decimal === '.' && order.order === 'DMY' && looksLikeDotThousands(amountSamples)) {
+    decimal = ',';
+  }
 
   // 3. First pass: parse every row.
   const skipped = { badDate: 0, noAmount: 0, pending: 0, blank: 0 };

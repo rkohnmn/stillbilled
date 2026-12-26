@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amountTolerance, detectDecimalSeparator, formatMoney, parseAmount, sameAmount } from '../../js/core/money.js';
+import { amountTolerance, detectDecimalSeparator, formatMoney, looksLikeDotThousands, parseAmount, sameAmount } from '../../js/core/money.js';
 
 test('parses plain and signed amounts to integer cents', () => {
   assert.equal(parseAmount('12.34'), 1234);
@@ -73,6 +73,14 @@ test('detects the decimal separator from the data', () => {
   assert.equal(detectDecimalSeparator(['12', '15', '100']), '.');
   assert.equal(detectDecimalSeparator([]), '.');
   assert.equal(detectDecimalSeparator([null, undefined, '']), '.');
+});
+
+test('recognises dot-thousands amounts that have no decimal part', () => {
+  assert.equal(looksLikeDotThousands(['-15', '-1.250', '2.450']), true);
+  assert.equal(looksLikeDotThousands(['1.234.567', '15']), true);
+  assert.equal(looksLikeDotThousands(['12.50', '1.250']), false);
+  assert.equal(looksLikeDotThousands(['12.345']), true);
+  assert.equal(looksLikeDotThousands(['12', '15']), false);
 });
 
 test('amount tolerance is ten cents or one percent', () => {

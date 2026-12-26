@@ -9,7 +9,7 @@ import { decodeBytes } from '../parsers/decode.js';
 import { MAX_FILE_BYTES, serializeSession } from '../parsers/index.js';
 import { $, clear, h, icon } from './dom.js';
 import { columnsDialog, confirmDialog, listDialog } from './dialogs.js';
-import { findingsFilename, findingsRows, sessionFilename, toCSV } from './export.js';
+import { findingsFilename, findingsRows, outstandingDoubleCents, sessionFilename, toCSV } from './export.js';
 import { makeFormatters } from './format.js';
 import { analyzeFiles, currencyFrom, ingestText, reingest, sessionPayload } from './pipeline.js';
 import { announcement, renderResults, summary } from './results.js';
@@ -146,6 +146,11 @@ async function addFiles(fileList) {
   await paintFrame();
   const repeats = [];
   for (const file of list) {
+    if (file.size > MAX_FILE_BYTES) {
+      const id = `f${state.nextId++}`;
+      state.files.push(errorRecord(id, file.name, file.size, `This file is ${(file.size / 1048576).toFixed(0)} MB, which is more than a browser tab can read comfortably. Export a shorter date range and try again.`));
+      continue;
+    }
     const rawBuffer = await file.arrayBuffer();
     const sha256 = await computeSha256(rawBuffer);
     if (state.files.some((f) => !f.error && f.name === file.name && f.size === file.size && (f.sha256 && sha256 ? f.sha256 === sha256 : true))) {
@@ -153,10 +158,6 @@ async function addFiles(fileList) {
       continue;
     }
     const id = `f${state.nextId++}`;
-    if (file.size > MAX_FILE_BYTES) {
-      state.files.push(errorRecord(id, file.name, file.size, `This file is ${(file.size / 1048576).toFixed(0)} MB, which is more than a browser tab can read comfortably. Export a shorter date range and try again.`));
-      continue;
-    }
     try {
       const { text, encoding } = decodeBytes(rawBuffer);
       await paintFrame();
@@ -212,7 +213,7 @@ Object.assign(ctx.actions, {
     const { analysis } = state.derived;
     return listDialog(ctx, {
       cancel: analysis.series.filter((s) => ctx.decisionOf(s.id) === 'cancel'),
-      dispute: analysis.doubles.filter((d) => ctx.decisionOf(d.id) === 'cancel' && !d.refunded),
+      dispute: analysis.doubles.filter((d) => ctx.decisionOf(d.id) === 'cancel' && outstandingDoubleCents(d) > 0),
     });
   },
 
