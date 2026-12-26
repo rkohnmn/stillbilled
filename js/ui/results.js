@@ -3,6 +3,7 @@
 
 import { diffDays } from '../core/dates.js';
 import { h, icon } from './dom.js';
+import { outstandingDoubleCents } from './export.js';
 import { filesSection } from './files.js';
 import { plural } from './format.js';
 import { doubleRow, seriesRow } from './rows.js';
@@ -21,7 +22,7 @@ export function planBlock(ctx) {
   const { fmt, actions, state } = ctx;
   const { analysis } = state.derived;
   const cancel = analysis.series.filter((s) => ctx.decisionOf(s.id) === 'cancel');
-  const dispute = analysis.doubles.filter((d) => ctx.decisionOf(d.id) === 'cancel' && !d.refunded);
+  const dispute = analysis.doubles.filter((d) => ctx.decisionOf(d.id) === 'cancel' && outstandingDoubleCents(d) > 0);
   const total = cancel.reduce((a, s) => a + s.annualCents, 0);
   const el = h('div', { class: 'plan', id: 'plan' });
   if (!cancel.length && !dispute.length) {

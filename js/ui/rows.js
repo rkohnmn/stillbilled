@@ -4,6 +4,7 @@
 
 import { priceChart } from './chart.js';
 import { h, icon } from './dom.js';
+import { outstandingDoubleCents } from './export.js';
 
 let counter = 0;
 const uid = (prefix) => `${prefix}-${++counter}`;
@@ -103,7 +104,7 @@ function doubleDetail(ctx, d) {
           : `A refund of ${fmt.money(d.refunded.cents)} from this merchant appeared on ${fmt.date(d.refunded.date)}, so this was probably already put right. It is not counted in the totals.`)
         : 'Look at these charges in your bank\'s transaction list. Two identical purchases can be real. If one was a mistake, ask the merchant for a refund, and if they do not answer, dispute it with your bank.'),
       facts([
-        ['Extra if it was a mistake', fmt.money(d.extraCents)],
+        ['Extra if it was a mistake', fmt.money(outstandingDoubleCents(d))],
         ['Time between charges', d.gapDays === 0 ? 'Same day' : `${d.gapDays} ${d.gapDays === 1 ? 'day' : 'days'}`],
       ])),
     h('div', {},

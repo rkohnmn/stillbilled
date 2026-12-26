@@ -23,6 +23,18 @@ export const toCSV = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\
 
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'item';
 
+/** Extra still owed on a possible double charge after any matching refunds. */
+export function outstandingDoubleCents(d) {
+  if (d.outstandingExtraCents !== undefined) return d.outstandingExtraCents;
+  return d.refunded ? 0 : d.extraCents;
+}
+
+function doubleExportStatus(d) {
+  if (!d.refunded) return 'Check';
+  if (d.refunded.status === 'partial' && outstandingDoubleCents(d) > 0) return 'Partially refunded';
+  return 'Refunded';
+}
+
 export const sessionFilename = (iso) => `stillbilled-session-${iso}.json`;
 export const findingsFilename = (iso) => `stillbilled-findings-${iso}.csv`;
 export const cancelFilename = (iso) => `stillbilled-cancel-list-${iso}.csv`;
@@ -61,7 +73,7 @@ export function findingsRows(analysis, decisions = {}) {
     rows.push([
       'Possible double charge',
       d.name,
-      d.refunded ? 'Refunded' : 'Check',
+      doubleExportStatus(d),
       '',
       centsToDecimal(d.cents),
       '',
@@ -99,7 +111,7 @@ export function disputeListText(items, fmt) {
   const lines = [`Charges to check or dispute (${items.length})`, ''];
   for (const d of items) {
     const dates = d.charges.map((c) => fmt.date(c.date)).join(' and ');
-    lines.push(`${d.name}: ${fmt.money(d.cents)} charged ${d.count === 2 ? 'twice' : `${d.count} times`} (${dates}). Extra: ${fmt.money(d.extraCents)}.`);
+    lines.push(`${d.name}: ${fmt.money(d.cents)} charged ${d.count === 2 ? 'twice' : `${d.count} times`} (${dates}). Extra: ${fmt.money(outstandingDoubleCents(d))}.`);
   }
   return lines.join('\n');
 }

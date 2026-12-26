@@ -143,6 +143,54 @@ test('european export: semicolons, comma decimals, day-first dates, sep= hint', 
   assert.equal(byDesc(r.transactions, /SPOTIFY/)[0].cents, 1099);
 });
 
+test('month-first files still reject three-decimal amounts instead of treating the dot as thousands', () => {
+  const csv = 'Date,Description,Amount\n01/13/2026,SHOP,-12.345\n02/13/2026,SHOP,-12.345\n';
+  assert.throws(() => parseFile('us.csv', csv), (e) => e instanceof ParseError && e.code === 'no-rows');
+});
+
+test('european whole amounts with a thousands dot are kept, not skipped', () => {
+  const csv = 'Datum;Beschreibung;Betrag\n13.01.2026;NETFLIX.COM;-15\n15.01.2026;MIETE;-1.250\n20.01.2026;GEHALT;2.450\n05.02.2026;NETFLIX.COM;-15\n';
+  const r = parseFile('konto.csv', csv);
+  assert.equal(r.info.dateOrder, 'DMY');
+  assert.equal(r.info.decimal, ',');
+  assert.equal(byDesc(r.transactions, /MIETE/)[0].cents, 125000);
+  assert.equal(byDesc(r.transactions, /GEHALT/)[0].cents, -245000);
+  assert.equal(r.transactions.length, 4);
+});
+
+test('paypal export: Gross is the amount and Name is the merchant', () => {
+  const csv = [
+    '"Date","Time","TimeZone","Name","Type","Status","Currency","Gross","Fee","Net"',
+    '"01/05/2026","12:00:00","PST","Netflix","PreApproved Payment Bill User Payment","Completed","USD","-15.49","0.00","-15.49"',
+    '"02/05/2026","12:00:00","PST","Netflix","PreApproved Payment Bill User Payment","Completed","USD","-15.49","0.00","-15.49"',
+    '"01/10/2026","12:00:00","PST","Spotify","PreApproved Payment Bill User Payment","Pending","USD","-11.99","0.00","-11.99"',
+  ].join('\n');
+  const r = parseFile('paypal.csv', csv);
+  assert.equal(r.info.inferred, false);
+  assert.equal(r.info.mapping.description, 3);
+  assert.equal(r.info.mapping.amount, 7);
+  assert.equal(r.transactions.length, 2);
+  assert.equal(r.transactions[0].desc, 'Netflix');
+  assert.equal(r.transactions[0].cents, 1549);
+  assert.ok(r.warnings.some((w) => /pending/.test(w)));
+});
+
+test('apple card export: Amount (USD) is recognised and Description is kept', () => {
+  const csv = [
+    'Transaction Date,Clearing Date,Description,Merchant,Category,Type,Amount (USD),Purchased By',
+    '01/05/2026,01/06/2026,NETFLIX.COM,Netflix,Entertainment,Purchase,15.49,Jane',
+    '02/05/2026,02/06/2026,NETFLIX.COM,Netflix,Entertainment,Purchase,15.49,Jane',
+    '01/10/2026,01/10/2026,ACH DEPOSIT INTERNET TRANSFER,Apple,Payment,Payment,-300.00,Jane',
+  ].join('\n');
+  const r = parseFile('apple.csv', csv);
+  assert.equal(r.info.inferred, false);
+  assert.equal(r.info.mapping.description, 2);
+  assert.equal(r.info.mapping.amount, 6);
+  assert.equal(r.transactions[0].desc, 'NETFLIX.COM');
+  assert.equal(r.transactions[0].cents, 1549);
+  assert.equal(r.transactions[2].cents, -30000);
+});
+
 test('headerless file: columns are inferred and the person is told', () => {
   const csv = '01/05/2026,NETFLIX.COM,-15.49\n01/12/2026,SPOTIFY USA,-11.99\n01/20/2026,PAYMENT THANK YOU,300.00\n';
   const r = parseFile('x.csv', csv);

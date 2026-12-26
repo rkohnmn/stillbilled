@@ -2,7 +2,7 @@
 // whose layout Stillbilled could not work out on its own.
 
 import { findHeaderRow, inferMapping } from '../parsers/formats.js';
-import { cancelListText, cancelRows, cancelFilename, disputeListText, toCSV } from './export.js';
+import { cancelListText, cancelRows, cancelFilename, disputeListText, outstandingDoubleCents, toCSV } from './export.js';
 import { h } from './dom.js';
 
 const dlg = () => document.getElementById('dialog');
@@ -87,7 +87,7 @@ export function listDialog(ctx, { cancel, dispute }) {
   if (dispute.length) {
     body.push(
       h('h3', {}, `To check or dispute (${dispute.length})`),
-      h('ul', { class: 'list' }, ...dispute.map((d) => h('li', {}, h('span', {}, d.name, ' ', h('span', { class: 'dialog-note' }, fmt.date(d.charges[0].date))), h('span', { class: 'num' }, fmt.money(d.extraCents))))),
+      h('ul', { class: 'list' }, ...dispute.map((d) => h('li', {}, h('span', {}, d.name, ' ', h('span', { class: 'dialog-note' }, fmt.date(d.charges[0].date))), h('span', { class: 'num' }, fmt.money(outstandingDoubleCents(d)))))),
     );
   }
   if (text) body.push(h('textarea', { readonly: true, 'aria-label': 'The list as plain text', rows: '6' }, text));
